@@ -1,5 +1,9 @@
 
-from langchain_core.runnables import Runnable
+from pydantic import ValidationError
+
+from langchain_core.exceptions import OutputParserException
+from langchain_core.messages import HumanMessage
+from langchain_core.runnables import Runnable, RunnableLambda
 
 from models.llm import get_chat_model
 from models.schemas import EmailAnalysis
@@ -10,7 +14,8 @@ def create_analysis_chain(
     structured_model: Runnable | None = None,
 ):
     """
-    Create the email analysis chain.
+    Create the email analysis chain with structured output,
+    Pydantic validation, and one retry.
 
     If a structured model is not supplied, create one
     using Gemini and the EmailAnalysis Pydantic schema.
@@ -23,6 +28,41 @@ def create_analysis_chain(
             EmailAnalysis
         )
 
-    analysis_chain = analysis_prompt | structured_model
+    def analyze_email(email_data: dict) -> EmailAnalysis:
+        formatted_prompt = analysis_prompt.invoke(email_data)
 
-    return analysis_chain
+        for attempt in range(2):
+            try:
+                response = structured_model.invoke(formatted_prompt)
+
+                validated_result = EmailAnalysis.model_validate(
+                    response
+                )
+
+                return validated_result
+
+            except (ValidationError, OutputParserException) as error:
+                if attempt == 1:
+                    raise RuntimeError(
+                        "Email analysis failed validation "
+                        "after one retry."
+                    ) from error
+
+                validation_feedback = (
+                    "Your previous response failed Pydantic validation.\n"
+                    "Please correct the response according to these errors:\n"
+                    f"{error}\n"
+                    "Return a complete response that follows the "
+                    "required EmailAnalysis schema."
+                )
+
+                formatted_prompt = formatted_prompt.__class__(
+                    messages=[
+                        *formatted_prompt.messages,
+                        HumanMessage(content=validation_feedback),
+                    ]
+                )
+
+        raise RuntimeError("Email analysis could not be completed.")
+
+    return RunnableLambda(analyze_email)
