@@ -1,7 +1,12 @@
 
+import logging
+
 import tiktoken
 
 from app.config import get_settings
+
+
+logger = logging.getLogger(__name__)
 
 
 class TokenLimitExceededError(ValueError):
@@ -41,11 +46,23 @@ def enforce_token_limit(
 
     estimated_tokens = count_tokens(prompt_text)
 
+    logger.debug(
+        "Estimated prompt tokens: %d; maximum allowed: %d",
+        estimated_tokens,
+        max_tokens,
+    )
+
     if estimated_tokens > max_tokens:
+        logger.warning(
+            "Prompt rejected because it exceeds the token limit."
+        )
+
         raise TokenLimitExceededError(
             f"Prompt exceeds the configured input token limit. "
             f"Estimated tokens: {estimated_tokens}. "
             f"Maximum allowed tokens: {max_tokens}."
         )
+
+    logger.info("Prompt passed the token limit check.")
 
     return estimated_tokens

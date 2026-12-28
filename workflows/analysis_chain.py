@@ -1,4 +1,6 @@
 
+import logging
+
 from pydantic import ValidationError
 
 from langchain_core.exceptions import OutputParserException
@@ -10,12 +12,15 @@ from models.schemas import EmailAnalysis
 from prompts.analysis_prompt import analysis_prompt
 from utils.token_limiter import enforce_token_limit
 
+
+logger = logging.getLogger(__name__)
+
+
 def create_analysis_chain(
     structured_model: Runnable | None = None,
 ):
     """
-    Create the email analysis chain with structured output,
-    Pydantic validation, and one retry.
+    Create the email analysis chain with validation and retry.
 
     If a structured model is not supplied, create one
     using Gemini and the EmailAnalysis Pydantic schema.
@@ -29,22 +34,49 @@ def create_analysis_chain(
         )
 
     def analyze_email(email_data: dict) -> EmailAnalysis:
+        logger.info("Email analysis started.")
+
         formatted_prompt = analysis_prompt.invoke(email_data)
 
         for attempt in range(2):
             try:
+                logger.debug(
+                    "Checking token limit for analysis prompt."
+                )
+
                 enforce_token_limit(formatted_prompt)
 
+                logger.debug(
+                    "Invoking Gemini for email analysis."
+                )
+
                 response = structured_model.invoke(formatted_prompt)
+
+                logger.debug(
+                    "Gemini returned an analysis response."
+                )
 
                 validated_result = EmailAnalysis.model_validate(
                     response
                 )
 
+                logger.info(
+                    "Email analysis completed successfully."
+                )
+
                 return validated_result
 
             except (ValidationError, OutputParserException) as error:
+                logger.warning(
+                    "Email analysis validation failed on attempt %d.",
+                    attempt + 1,
+                )
+
                 if attempt == 1:
+                    logger.error(
+                        "Email analysis failed after one retry."
+                    )
+
                     raise RuntimeError(
                         "Email analysis failed validation "
                         "after one retry."
@@ -65,6 +97,10 @@ def create_analysis_chain(
                     ]
                 )
 
-        raise RuntimeError("Email analysis could not be completed.")
+        logger.error("Email analysis could not be completed.")
+
+        raise RuntimeError(
+            "Email analysis could not be completed."
+        )
 
     return RunnableLambda(analyze_email)

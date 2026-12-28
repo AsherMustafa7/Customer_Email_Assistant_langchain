@@ -1,0 +1,26 @@
+
+import logging
+
+from app.config import get_settings
+
+
+def configure_logging() -> None:
+    """
+    Configure application-wide logging.
+
+    The logging level is loaded from the application settings.
+    """
+
+    settings = get_settings()
+
+    logging.basicConfig(
+        level=settings.log_level.upper(),
+        format=(
+            "%(asctime)s | "
+            "%(levelname)s | "
+            "%(name)s | "
+            "%(message)s"
+        ),
+        datefmt="%Y-%m-%d %H:%M:%S",
+        force=True,
+    )
