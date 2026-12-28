@@ -9,6 +9,7 @@ class Settings(BaseSettings):
     google_api_key: SecretStr | None = None
     google_model: str = "gemini-2.5-flash"
     log_level: str = "INFO"
+    max_input_tokens: int = 6000
 
     model_config = SettingsConfigDict(
         env_file=".env",
