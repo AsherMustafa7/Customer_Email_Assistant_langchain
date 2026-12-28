@@ -8,7 +8,7 @@ from langchain_core.runnables import Runnable, RunnableLambda
 from models.llm import get_chat_model
 from models.schemas import EmailAnalysis
 from prompts.analysis_prompt import analysis_prompt
-
+from utils.token_limiter import enforce_token_limit
 
 def create_analysis_chain(
     structured_model: Runnable | None = None,
@@ -33,6 +33,8 @@ def create_analysis_chain(
 
         for attempt in range(2):
             try:
+                enforce_token_limit(formatted_prompt)
+
                 response = structured_model.invoke(formatted_prompt)
 
                 validated_result = EmailAnalysis.model_validate(
