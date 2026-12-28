@@ -29,3 +29,30 @@ def test_display_email_response(capsys):
     assert "GENERATED REPLY" in captured_output.out
     assert "Human Review: REQUIRED" in captured_output.out
     assert "No email has been sent" in captured_output.out
+
+
+from app.cli import get_custom_email
+
+
+def test_get_custom_email(monkeypatch):
+    user_inputs = iter(
+        [
+            "Asher",
+            "Unable to access my account",
+            "I cannot log in to my account. Please help.",
+        ]
+    )
+
+    monkeypatch.setattr(
+        "builtins.input",
+        lambda prompt: next(user_inputs),
+    )
+
+    customer_email = get_custom_email()
+
+    assert customer_email is not None
+    assert customer_email.sender_name == "Asher"
+    assert customer_email.subject == "Unable to access my account"
+    assert customer_email.body == (
+        "I cannot log in to my account. Please help."
+    )
